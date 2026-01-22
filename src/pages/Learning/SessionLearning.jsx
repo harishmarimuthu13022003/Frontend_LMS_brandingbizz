@@ -1,15 +1,16 @@
 import { useEffect, useState } from "react";
-import { Link, useParams } from "react-router-dom";
-import ReactPlayer from "react-player";
+import { Link, useParams, useNavigate } from "react-router-dom";
 import Loading from "../../components/Loading";
 import Breadcrumb from "../../components/Breadcrumb";
 import { api } from "../../services/api";
 
 export default function SessionLearningPage() {
   const { sessionId } = useParams();
+  const navigate = useNavigate();
   const [session, setSession] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [activeTab, setActiveTab] = useState("videos"); // 'videos', 'ppts', 'materials'
 
   useEffect(() => {
     let mounted = true;
@@ -19,6 +20,15 @@ export default function SessionLearningPage() {
         const { data } = await api.get(`/sessions/${sessionId}`);
         if (!mounted) return;
         setSession(data);
+        
+        // Set default tab based on available content
+        if (data.videos && data.videos.length > 0) {
+          setActiveTab("videos");
+        } else if (data.ppts && data.ppts.length > 0) {
+          setActiveTab("ppts");
+        } else if (data.materials && data.materials.length > 0) {
+          setActiveTab("materials");
+        }
       } catch (err) {
         if (mounted) setError(err?.response?.data?.message || "Failed to load session");
       } finally {
@@ -49,73 +59,163 @@ export default function SessionLearningPage() {
     );
   }
 
+  // Get content arrays (support both new array format and legacy single URL)
+  const videos = session?.videos && session.videos.length > 0
+    ? session.videos.sort((a, b) => (a.order || 0) - (b.order || 0))
+    : session?.videoUrl
+    ? [{ videoUrl: session.videoUrl, title: session.title || "Video", order: 0 }]
+    : [];
+
+  const ppts = session?.ppts && session.ppts.length > 0
+    ? session.ppts.sort((a, b) => (a.order || 0) - (b.order || 0))
+    : session?.pptUrl
+    ? [{ pptUrl: session.pptUrl, title: session.title || "PPT", order: 0 }]
+    : [];
+
+  const materials = session?.materials && session.materials.length > 0
+    ? session.materials.sort((a, b) => (a.order || 0) - (b.order || 0))
+    : session?.studyMaterialUrl
+    ? [{ materialUrl: session.studyMaterialUrl, title: session.title || "Study Material", order: 0 }]
+    : [];
+
   // Build breadcrumb from session data
   const breadcrumbItems = [{ label: "Academy", path: "/courses" }];
   
   if (session?.sectionId?.courseId) {
     const course = session.sectionId.courseId;
-    // Add course hierarchy to breadcrumb
-    if (course.parentId) {
-      // Would need to fetch parent, but for now just show course
-      breadcrumbItems.push({ label: course.title, path: `/courses/${course._id}` });
-    } else {
-      breadcrumbItems.push({ label: course.title, path: `/courses/${course._id}` });
-    }
+    breadcrumbItems.push({ label: course.title, path: `/courses/${course._id}` });
   }
   
   breadcrumbItems.push({ label: session?.title || "Session", path: "" });
 
   return (
-    <div className="container">
+    <div className="container app-shell">
       <Breadcrumb items={breadcrumbItems} />
       
       <div className="content-area">
         <h2 className="page-title">{session?.title}</h2>
+        {session?.description && (
+          <p className="text-muted mb-4">{session.description}</p>
+        )}
 
-        <div className="file-grid">
-          <div className="file-card">
-            <div className="file-icon">🎥</div>
-            <h3>Video Lecture</h3>
-            <p>Watch the video lecture for this session</p>
-            {session?.videoUrl ? (
-              <div style={{ marginTop: "20px" }}>
-                <div className="ratio ratio-16x9" style={{ borderRadius: "10px", overflow: "hidden" }}>
-                  <ReactPlayer url={session.videoUrl} width="100%" height="100%" controls />
+        {/* Tabs Navigation */}
+        <ul className="nav nav-tabs mb-4" role="tablist">
+          <li className="nav-item" role="presentation">
+            <button
+              className={`nav-link ${activeTab === "videos" ? "active" : ""}`}
+              onClick={() => setActiveTab("videos")}
+              type="button"
+            >
+              🎥 Videos {videos.length > 0 && <span className="badge bg-secondary">{videos.length}</span>}
+            </button>
+          </li>
+          <li className="nav-item" role="presentation">
+            <button
+              className={`nav-link ${activeTab === "ppts" ? "active" : ""}`}
+              onClick={() => setActiveTab("ppts")}
+              type="button"
+            >
+              📊 PPTs {ppts.length > 0 && <span className="badge bg-secondary">{ppts.length}</span>}
+            </button>
+          </li>
+          <li className="nav-item" role="presentation">
+            <button
+              className={`nav-link ${activeTab === "materials" ? "active" : ""}`}
+              onClick={() => setActiveTab("materials")}
+              type="button"
+            >
+              📄 Study Materials {materials.length > 0 && <span className="badge bg-secondary">{materials.length}</span>}
+            </button>
+          </li>
+        </ul>
+
+        {/* Tab Content */}
+        <div className="tab-content">
+          {/* Videos Tab */}
+          {activeTab === "videos" && (
+            <div>
+              {videos.length > 0 ? (
+                <div className="row g-3">
+                  {videos.map((video, idx) => (
+                    <div key={idx} className="col-12 col-md-6 col-lg-4">
+                      <div className="card h-100">
+                        <div className="card-body">
+                          <h5 className="card-title">{video.title || `Video ${idx + 1}`}</h5>
+                          {video.duration && (
+                            <p className="text-muted small mb-2">Duration: {video.duration}</p>
+                          )}
+                          <button
+                            className="btn btn-primary w-100"
+                            onClick={() => navigate(`/learn/${sessionId}/video`)}
+                          >
+                            Watch Video {idx + 1}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
                 </div>
-              </div>
-            ) : (
-              <div className="text-secondary small">No video added for this session.</div>
-            )}
-          </div>
+              ) : (
+                <div className="alert alert-info">No videos available for this session.</div>
+              )}
+            </div>
+          )}
 
-          <div className="file-card">
-            <div className="file-icon">📄</div>
-            <h3>Session Study Material</h3>
-            <p>Download or view the study material for this session</p>
-            {session?.studyMaterialUrl ? (
-              <a className="file-button" href={session.studyMaterialUrl} target="_blank" rel="noreferrer">
-                Open Material
-              </a>
-            ) : (
-              <div className="text-secondary small">Not uploaded yet.</div>
-            )}
-          </div>
+          {/* PPTs Tab */}
+          {activeTab === "ppts" && (
+            <div>
+              {ppts.length > 0 ? (
+                <div className="row g-3">
+                  {ppts.map((ppt, idx) => (
+                    <div key={idx} className="col-12 col-md-6 col-lg-4">
+                      <div className="card h-100">
+                        <div className="card-body">
+                          <h5 className="card-title">{ppt.title || `PPT ${idx + 1}`}</h5>
+                          <button
+                            className="btn btn-primary w-100"
+                            onClick={() => navigate(`/learn/${sessionId}/ppt/${idx}`)}
+                          >
+                            Open PPT {idx + 1}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="alert alert-info">No PPTs available for this session.</div>
+              )}
+            </div>
+          )}
 
-          <div className="file-card">
-            <div className="file-icon">📊</div>
-            <h3>Classroom PPT</h3>
-            <p>Access the PowerPoint presentation used in class</p>
-            {session?.pptUrl ? (
-              <a className="file-button" href={session.pptUrl} target="_blank" rel="noreferrer">
-                Open PPT
-              </a>
-            ) : (
-              <div className="text-secondary small">Not uploaded yet.</div>
-            )}
-          </div>
+          {/* Materials Tab */}
+          {activeTab === "materials" && (
+            <div>
+              {materials.length > 0 ? (
+                <div className="row g-3">
+                  {materials.map((material, idx) => (
+                    <div key={idx} className="col-12 col-md-6 col-lg-4">
+                      <div className="card h-100">
+                        <div className="card-body">
+                          <h5 className="card-title">{material.title || `Material ${idx + 1}`}</h5>
+                          <button
+                            className="btn btn-primary w-100"
+                            onClick={() => navigate(`/learn/${sessionId}/material/${idx}`)}
+                          >
+                            View PDF {idx + 1}
+                          </button>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <div className="alert alert-info">No study materials available for this session.</div>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </div>
   );
 }
-

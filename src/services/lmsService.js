@@ -36,3 +36,7 @@ export async function createSession(payload) {
   return data;
 }
 
+export async function addContentToSession(sessionId, payload) {
+  const { data } = await api.put(`/sessions/${sessionId}/add-content`, payload);
+  return data;
+}

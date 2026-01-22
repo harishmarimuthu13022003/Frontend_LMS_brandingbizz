@@ -7,7 +7,7 @@ import LoginPage from "./pages/Auth/Login";
 import RegisterPage from "./pages/Auth/Register";
 import CourseListPage from "./pages/Courses/CourseList";
 import CourseDetailsPage from "./pages/Courses/CourseDetails";
-import SessionOverviewPage from "./pages/Learning/SessionOverview";
+import SessionLearningPage from "./pages/Learning/SessionLearning";
 import SessionMaterialPage from "./pages/Learning/SessionMaterial";
 import SessionPptPage from "./pages/Learning/SessionPpt";
 import SessionVideoPage from "./pages/Learning/SessionVideo";
@@ -34,9 +34,9 @@ export default function App() {
             <Route path="/courses" element={<CourseListPage />} />
             <Route path="/courses/:courseId" element={<CourseDetailsPage />} />
             <Route path="/courses/:courseId/:subCourseId" element={<CourseDetailsPage />} />
-            <Route path="/learn/:sessionId" element={<SessionOverviewPage />} />
-            <Route path="/learn/:sessionId/material" element={<SessionMaterialPage />} />
-            <Route path="/learn/:sessionId/ppt" element={<SessionPptPage />} />
+            <Route path="/learn/:sessionId" element={<SessionLearningPage />} />
+            <Route path="/learn/:sessionId/material/:materialIndex?" element={<SessionMaterialPage />} />
+            <Route path="/learn/:sessionId/ppt/:pptIndex?" element={<SessionPptPage />} />
             <Route path="/learn/:sessionId/video" element={<SessionVideoPage />} />
           </Route>
 
